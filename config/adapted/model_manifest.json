@@ -1,0 +1,62 @@
+{
+  "n_features": 1008,
+  "train_rows": 193230,
+  "rest_train_rows": 4000,
+  "rest_repeat": 4,
+  "val_rows": 37978,
+  "rest_val_rows": 1000,
+  "scale_pos_weight": 0.5093,
+  "models": {
+    "rf_adapted": {
+      "onnx_path": "artifacts/adapted/models/rf_adapted.onnx",
+      "onnx_size_bytes": 2276828,
+      "onnx_parity_max_diff": 1.2e-07,
+      "calibrated_threshold_fpr_1pct": 0.477099,
+      "train_seconds": 36.64,
+      "val_balanced_calibrated": {
+        "f1": 0.96937,
+        "roc_auc": 0.9968,
+        "fpr": 0.00987
+      },
+      "val_rest_calibrated": {
+        "f1": 1.0,
+        "roc_auc": 1.0,
+        "fpr": 0.0
+      }
+    },
+    "xgb_adapted": {
+      "onnx_path": "artifacts/adapted/models/xgb_adapted.onnx",
+      "onnx_size_bytes": 269390,
+      "onnx_parity_max_diff": 1.2e-07,
+      "calibrated_threshold_fpr_1pct": 0.40506,
+      "train_seconds": 171.86,
+      "val_balanced_calibrated": {
+        "f1": 0.98572,
+        "roc_auc": 0.99876,
+        "fpr": 0.00808
+      },
+      "val_rest_calibrated": {
+        "f1": 1.0,
+        "roc_auc": 1.0,
+        "fpr": 0.0
+      }
+    },
+    "mlp_adapted": {
+      "onnx_path": "artifacts/adapted/models/mlp_adapted.onnx",
+      "onnx_size_bytes": 561471,
+      "onnx_parity_max_diff": 2.5e-07,
+      "calibrated_threshold_fpr_1pct": 0.877105,
+      "train_seconds": 95.86,
+      "val_balanced_calibrated": {
+        "f1": 0.98194,
+        "roc_auc": 0.99852,
+        "fpr": 0.00799
+      },
+      "val_rest_calibrated": {
+        "f1": 1.0,
+        "roc_auc": 1.0,
+        "fpr": 0.0
+      }
+    }
+  }
+}

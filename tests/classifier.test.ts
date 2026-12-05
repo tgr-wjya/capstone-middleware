@@ -11,6 +11,9 @@ describe("OnnxClassifier", () => {
       modelsDir: "models",
       featureSpecPath: "config/feature_spec.json",
       manifestPath: "config/model_manifest.json",
+      adaptedModelsDir: "models",
+      adaptedFeatureSpecPath: "config/adapted/feature_spec.json",
+      adaptedManifestPath: "config/adapted/model_manifest.json",
     });
   });
 
@@ -18,12 +21,60 @@ describe("OnnxClassifier", () => {
     await classifier.close();
   });
 
-  test("loads all three models with manifest calibrated thresholds", () => {
+  test("loads baseline and adapted models with manifest calibrated thresholds", () => {
     expect(classifier.defaultModel()).toBe("xgb");
-    expect(classifier.loadedModels().sort()).toEqual(["mlp", "rf", "xgb"]);
+    expect(classifier.loadedModels().sort()).toEqual([
+      "mlp",
+      "mlp_adapted",
+      "rf",
+      "rf_adapted",
+      "xgb",
+      "xgb_adapted",
+    ]);
     expect(classifier.thresholdFor("rf")).toBeCloseTo(0.47206, 5);
     expect(classifier.thresholdFor("xgb")).toBeCloseTo(0.385068, 6);
     expect(classifier.thresholdFor("mlp")).toBeCloseTo(0.755593, 6);
+    expect(classifier.thresholdFor("xgb_adapted")).toBeGreaterThan(0);
+  });
+
+  test("adapted xgb_adapted catches script XSS and allows missing adapted files when baseline default is used", async () => {
+    const xssScript = await classifier.classifyRequest(
+      {
+        method: "POST",
+        path: "/api/comments",
+        query_string: "",
+        body: JSON.stringify({ author: "mallory", comment: "<script>alert(1)</script>" }),
+      },
+      { model: "xgb_adapted" },
+    );
+    expect(xssScript.model).toBe("xgb_adapted");
+    expect(xssScript.decision).toBe("ATTACK");
+
+    const baseOnly = await createOnnxClassifier({
+      defaultModel: "xgb",
+      thresholdOverride: null,
+      modelsDir: "models",
+      featureSpecPath: "config/feature_spec.json",
+      manifestPath: "config/model_manifest.json",
+      adaptedModelsDir: "models",
+      adaptedFeatureSpecPath: "config/adapted/missing_spec.json",
+      adaptedManifestPath: "config/adapted/missing_manifest.json",
+    });
+    expect(baseOnly.loadedModels().sort()).toEqual(["mlp", "rf", "xgb"]);
+    await baseOnly.close();
+
+    await expect(
+      createOnnxClassifier({
+        defaultModel: "xgb_adapted",
+        thresholdOverride: null,
+        modelsDir: "models",
+        featureSpecPath: "config/feature_spec.json",
+        manifestPath: "config/model_manifest.json",
+        adaptedModelsDir: "models",
+        adaptedFeatureSpecPath: "config/adapted/missing_spec.json",
+        adaptedManifestPath: "config/adapted/missing_manifest.json",
+      }),
+    ).rejects.toThrow();
   });
 
   test("flags SQLi and XSS attacks across models with valid timings", async () => {
