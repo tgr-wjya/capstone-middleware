@@ -156,7 +156,7 @@ export function createThreatLogStore(dbPath: string): ThreatLogStore {
       }
 
       const where = conditions.length > 0 ? `WHERE ${conditions.join(" AND ")}` : "";
-      const sql = `SELECT * FROM threat_logs ${where} ORDER BY created_at DESC LIMIT $limit`;
+      const sql = `SELECT * FROM threat_logs ${where} ORDER BY created_at DESC, rowid DESC LIMIT $limit`;
       return db.query(sql).all(params) as ThreatLogRecord[];
     },
 

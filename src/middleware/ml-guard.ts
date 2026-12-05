@@ -24,6 +24,55 @@ function extractRawQuery(url: string): string {
   return hashIdx === -1 ? afterQ : afterQ.slice(0, hashIdx);
 }
 
+async function readBodyBounded(
+  rawReq: Request,
+  maxBodyBytes: number,
+): Promise<{ tooLarge: true } | { tooLarge: false; body: string }> {
+  const cloned = rawReq.clone();
+  if (!cloned.body) {
+    return { tooLarge: false, body: "" };
+  }
+
+  const reader = cloned.body.getReader();
+  const chunks: Uint8Array[] = [];
+  let totalBytes = 0;
+  let tooLarge = false;
+
+  try {
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      if (!value || value.byteLength === 0) continue;
+
+      totalBytes += value.byteLength;
+      if (totalBytes > maxBodyBytes) {
+        tooLarge = true;
+        break;
+      }
+      chunks.push(value);
+    }
+  } finally {
+    reader.releaseLock();
+  }
+
+  if (tooLarge) {
+    await Promise.allSettled([cloned.body.cancel(), rawReq.body?.cancel()]);
+    return { tooLarge: true };
+  }
+
+  if (totalBytes === 0) {
+    return { tooLarge: false, body: "" };
+  }
+
+  const combined = new Uint8Array(totalBytes);
+  let offset = 0;
+  for (const chunk of chunks) {
+    combined.set(chunk, offset);
+    offset += chunk.byteLength;
+  }
+  return { tooLarge: false, body: new TextDecoder().decode(combined) };
+}
+
 export function mlGuard(options: MlGuardOptions): MiddlewareHandler {
   const loadedSet = new Set<ModelName>(options.classifier.loadedModels());
 
@@ -74,13 +123,14 @@ export function mlGuard(options: MlGuardOptions): MiddlewareHandler {
         }
       }
 
-      body = await c.req.raw.clone().text();
-      if (Buffer.byteLength(body, "utf8") > options.maxBodyBytes) {
+      const bodyResult = await readBodyBounded(c.req.raw, options.maxBodyBytes);
+      if (bodyResult.tooLarge) {
         return c.json(
           { error: "payload_too_large", maxBodyBytes: options.maxBodyBytes },
           413,
         );
       }
+      body = bodyResult.body;
     }
 
     const result = await options.classifier.classifyRequest(

@@ -98,4 +98,30 @@ describe("ThreatLogStore", () => {
     expect(store.clear()).toBe(3);
     expect(store.metrics().total).toBe(0);
   });
+
+  test("breaks ties on identical created_at in reverse insertion order", () => {
+    store = createThreatLogStore(":memory:");
+    const sameTs = "2026-12-05T12:00:00.000Z";
+    for (const id of ["t1", "t2", "t3"]) {
+      store.insert({
+        id,
+        createdAt: sameTs,
+        method: "GET",
+        path: "/api/users/search",
+        queryString: "q=alice",
+        bodyPreview: "",
+        model: "xgb",
+        score: 0.1,
+        threshold: 0.385068,
+        mode: "block",
+        decision: "BENIGN",
+        actionTaken: "ALLOWED",
+        extractMs: 0.1,
+        inferMs: 0.1,
+        totalMs: 0.2,
+        statusCode: 200,
+      });
+    }
+    expect(store.list({ limit: 3 }).map((r) => r.id)).toEqual(["t3", "t2", "t1"]);
+  });
 });

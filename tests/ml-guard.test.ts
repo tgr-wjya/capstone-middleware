@@ -124,6 +124,36 @@ describe("mlGuard middleware", () => {
     expect(resHeader.status).toBe(413);
   });
 
+  test("cancels oversized chunked stream before buffering trailing chunks", async () => {
+    const app = buildApp({ maxBodyBytes: 32 });
+    let pulls = 0;
+    let canceled = false;
+    const stream = new ReadableStream<Uint8Array>({
+      pull(controller) {
+        pulls++;
+        if (pulls <= 10) {
+          controller.enqueue(new TextEncoder().encode("a".repeat(20)));
+        } else {
+          controller.close();
+        }
+      },
+      cancel() {
+        canceled = true;
+      },
+    });
+
+    const res = await app.request(
+      new Request("http://localhost/api/echo", {
+        method: "POST",
+        body: stream,
+        duplex: "half",
+      } as RequestInit),
+    );
+    expect(res.status).toBe(413);
+    expect(canceled).toBe(true);
+    expect(pulls).toBeLessThan(10);
+  });
+
   test("handles X-ML-Mode and X-ML-Model overrides and rejects invalid headers with 400", async () => {
     const app = buildApp({ allowHeaderOverrides: true });
     const bad = await app.request("/api/search?q=alice", {

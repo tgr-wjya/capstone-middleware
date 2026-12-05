@@ -277,6 +277,33 @@ function parseArgs(argv: string[]): CliArgs {
   return args;
 }
 
+export interface ReplayVerdict {
+  predictedAttack: boolean;
+  mlDecision: string;
+  mlScore: string;
+  mlLatency: string;
+}
+
+export function extractReplayVerdict(
+  res: Response,
+  expectedModel?: ModelName,
+): ReplayVerdict {
+  const mlDecision = res.headers.get("X-ML-Decision");
+  if (!mlDecision) {
+    throw new Error(`Missing X-ML-Decision header on HTTP ${res.status} response (request did not pass through mlGuard)`);
+  }
+  if (expectedModel) {
+    const actualModel = res.headers.get("X-ML-Model");
+    if (actualModel !== expectedModel) {
+      throw new Error(`X-ML-Model mismatch: expected "${expectedModel}", got "${actualModel ?? "none"}"`);
+    }
+  }
+  const mlScore = res.headers.get("X-ML-Score") ?? "-";
+  const mlLatency = res.headers.get("X-ML-Latency-Ms") ?? "-";
+  const predictedAttack = res.status === 403 || mlDecision === "WOULD_BLOCK";
+  return { predictedAttack, mlDecision, mlScore, mlLatency };
+}
+
 async function main(): Promise<void> {
   const opts = parseArgs(process.argv.slice(2));
 
@@ -306,10 +333,10 @@ async function main(): Promise<void> {
     await res.arrayBuffer();
     const roundTripMs = performance.now() - t0;
 
-    const mlDecision = res.headers.get("X-ML-Decision") ?? "NONE";
-    const mlScore = res.headers.get("X-ML-Score") ?? "-";
-    const mlLatency = res.headers.get("X-ML-Latency-Ms") ?? "-";
-    const predictedAttack = res.status === 403 || mlDecision === "WOULD_BLOCK";
+    const { predictedAttack, mlDecision, mlScore, mlLatency } = extractReplayVerdict(
+      res,
+      opts.model,
+    );
 
     outcomes.push({
       expectedLabel: item.label,
