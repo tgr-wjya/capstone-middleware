@@ -4,7 +4,7 @@ Reference Bun + Hono HTTP middleware for inline SQLi and XSS detection using the
 
 ## what it does
 
-- Loads `rf.onnx`, `xgb.onnx`, and `mlp.onnx` plus `feature_spec.json` and calibrated thresholds from `model_manifest.json` on startup.
+- Loads baseline (`rf.onnx`, `xgb.onnx`, `mlp.onnx`) and optional domain-adapted (`rf_adapted.onnx`, `xgb_adapted.onnx`, `mlp_adapted.onnx`) models with their respective `feature_spec.json` and calibrated thresholds on startup.
 - Inspects `/api/*` query strings and cloned JSON/text request bodies via `src/middleware/ml-guard.ts` without breaking downstream `c.req.json()` handlers.
 - Supports `block` mode (HTTP `403` JSON rejection) and `monitor` mode (`WOULD_BLOCK` header + pass-through) plus per-request `X-ML-Model` / `X-ML-Mode` overrides in local demo mode.
 - Logs every request verdict and `extract_ms` / `infer_ms` / `total_ms` latency to `bun:sqlite` (`data/threats.db`), exposed at `/admin/threats` and `/admin/metrics`.
@@ -19,7 +19,7 @@ bun install
 Environment variables (all optional):
 
 - `PORT` (default `3000`)
-- `ML_MODEL` (`rf` | `xgb` | `mlp`, default `xgb`)
+- `ML_MODEL` (`rf` | `xgb` | `mlp` | `rf_adapted` | `xgb_adapted` | `mlp_adapted`, default `xgb`)
 - `ML_MODE` (`block` | `monitor`, default `block`)
 - `ML_THRESHOLD` (optional float in `0..1` overriding `model_manifest.json`)
 - `ML_MAX_BODY_BYTES` (default `1048576`)
@@ -58,7 +58,9 @@ Run the replay harness against a running server:
 
 ```bash
 bun run replay --suite builtin --reset
+bun run replay --suite builtin --model xgb_adapted --reset
 bun run replay --suite rest-eval --model xgb --mode monitor --reset
+bun run replay --suite rest-eval --model xgb_adapted --mode monitor --reset
 ```
 
 ## test

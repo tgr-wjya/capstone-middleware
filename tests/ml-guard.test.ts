@@ -15,6 +15,9 @@ describe("mlGuard middleware", () => {
       modelsDir: "models",
       featureSpecPath: "config/feature_spec.json",
       manifestPath: "config/model_manifest.json",
+      adaptedModelsDir: "models",
+      adaptedFeatureSpecPath: "config/adapted/feature_spec.json",
+      adaptedManifestPath: "config/adapted/model_manifest.json",
     });
   });
 
@@ -173,5 +176,26 @@ describe("mlGuard middleware", () => {
       headers: { "X-ML-Mode": "monitor" },
     });
     expect(ignored.status).toBe(403);
+  });
+
+  test("routes X-ML-Model: xgb_adapted to allow benign REST JSON and block script XSS", async () => {
+    const app = buildApp();
+    const okRes = await app.request("/api/echo", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", "X-ML-Model": "xgb_adapted" },
+      body: JSON.stringify({ orderId: "ORD-1", items: [{ sku: "ITEM-38", qty: 2 }] }),
+    });
+    expect(okRes.status).toBe(201);
+    expect(okRes.headers.get("X-ML-Model")).toBe("xgb_adapted");
+    expect(okRes.headers.get("X-ML-Decision")).toBe("ALLOWED");
+
+    const badRes = await app.request("/api/echo", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", "X-ML-Model": "xgb_adapted" },
+      body: JSON.stringify({ author: "mallory", comment: "<script>alert(1)</script>" }),
+    });
+    expect(badRes.status).toBe(403);
+    expect(badRes.headers.get("X-ML-Model")).toBe("xgb_adapted");
+    expect(badRes.headers.get("X-ML-Decision")).toBe("BLOCKED");
   });
 });

@@ -1,10 +1,9 @@
 import { Hono } from "hono";
-import type { AppConfig, ModelName } from "../config.ts";
+import { isModelName, type AppConfig, type ModelName } from "../config.ts";
 import type { ActionTaken, ThreatLogStore } from "../db/threat-log.ts";
 import type { OnnxClassifier } from "../ml/classifier.ts";
 
 const VALID_ACTIONS = new Set<ActionTaken>(["BLOCKED", "WOULD_BLOCK", "ALLOWED"]);
-const VALID_MODELS = new Set<ModelName>(["rf", "xgb", "mlp"]);
 
 export function createAdminRoutes(deps: {
   config: AppConfig;
@@ -47,8 +46,8 @@ export function createAdminRoutes(deps: {
     const rawModel = c.req.query("model");
     let model: ModelName | undefined;
     if (rawModel !== undefined) {
-      const normalized = rawModel.trim().toLowerCase() as ModelName;
-      if (!VALID_MODELS.has(normalized)) {
+      const normalized = rawModel.trim().toLowerCase();
+      if (!isModelName(normalized)) {
         return c.json({ error: "invalid_query_param", param: "model" }, 400);
       }
       model = normalized;
@@ -62,8 +61,8 @@ export function createAdminRoutes(deps: {
     const rawModel = c.req.query("model");
     let model: ModelName | undefined;
     if (rawModel !== undefined) {
-      const normalized = rawModel.trim().toLowerCase() as ModelName;
-      if (!VALID_MODELS.has(normalized)) {
+      const normalized = rawModel.trim().toLowerCase();
+      if (!isModelName(normalized)) {
         return c.json({ error: "invalid_query_param", param: "model" }, 400);
       }
       model = normalized;

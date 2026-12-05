@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import type { MiddlewareHandler } from "hono";
-import type { GuardMode, ModelName } from "../config.ts";
+import { isModelName, type GuardMode, type ModelName } from "../config.ts";
 import type { ActionTaken, ThreatLogStore } from "../db/threat-log.ts";
 import type { OnnxClassifier } from "../ml/classifier.ts";
 
@@ -14,7 +14,6 @@ export interface MlGuardOptions {
 
 const BODY_METHODS = new Set(["POST", "PUT", "PATCH", "DELETE"]);
 const VALID_MODES = new Set<GuardMode>(["block", "monitor"]);
-const VALID_MODELS = new Set<ModelName>(["rf", "xgb", "mlp"]);
 
 function extractRawQuery(url: string): string {
   const qIdx = url.indexOf("?");
@@ -95,8 +94,8 @@ export function mlGuard(options: MlGuardOptions): MiddlewareHandler {
 
       const modelHeader = c.req.header("X-ML-Model");
       if (modelHeader !== undefined) {
-        const normalized = modelHeader.trim().toLowerCase() as ModelName;
-        if (!VALID_MODELS.has(normalized) || !loadedSet.has(normalized)) {
+        const normalized = modelHeader.trim().toLowerCase();
+        if (!isModelName(normalized) || !loadedSet.has(normalized)) {
           return c.json(
             { error: "invalid_ml_override_header", header: "X-ML-Model", value: modelHeader },
             400,

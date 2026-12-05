@@ -17,6 +17,9 @@ describe("Capstone Middleware App", () => {
       modelsDir: config.modelsDir,
       featureSpecPath: config.featureSpecPath,
       manifestPath: config.manifestPath,
+      adaptedModelsDir: config.adaptedModelsDir,
+      adaptedFeatureSpecPath: config.adaptedFeatureSpecPath,
+      adaptedManifestPath: config.adaptedManifestPath,
     });
   });
 
@@ -79,5 +82,23 @@ describe("Capstone Middleware App", () => {
     const cleared = await app.request("/admin/threats", { method: "DELETE" });
     expect(cleared.status).toBe(200);
     expect(((await cleared.json()) as { deleted: number }).deleted).toBe(4);
+  });
+
+  test("supports adapted models in /admin/metrics and /admin/threats filters", async () => {
+    const app = createApp({ config, classifier, threatLog });
+    const res = await app.request("/api/orders", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", "X-ML-Model": "xgb_adapted" },
+      body: JSON.stringify({ orderId: "ORD-2", items: [{ sku: "ITEM-38", qty: 2 }] }),
+    });
+    expect(res.status).toBe(201);
+
+    const metricsRes = await app.request("/admin/metrics?model=xgb_adapted");
+    expect(metricsRes.status).toBe(200);
+    expect(((await metricsRes.json()) as { total: number }).total).toBe(1);
+
+    const threatsRes = await app.request("/admin/threats?model=xgb_adapted");
+    expect(threatsRes.status).toBe(200);
+    expect(((await threatsRes.json()) as { count: number }).count).toBe(1);
   });
 });

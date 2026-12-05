@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { performance } from "node:perf_hooks";
-import type { GuardMode, ModelName } from "../src/config.ts";
+import { isModelName, type GuardMode, type ModelName } from "../src/config.ts";
 
 export interface EvalOutcome {
   expectedLabel: 0 | 1;
@@ -253,8 +253,8 @@ function parseArgs(argv: string[]): CliArgs {
     } else if (token === "--url" && i + 1 < argv.length) {
       args.url = argv[++i].replace(/\/+$/, "");
     } else if (token === "--model" && i + 1 < argv.length) {
-      const m = argv[++i] as ModelName;
-      if (m !== "rf" && m !== "xgb" && m !== "mlp") {
+      const m = argv[++i];
+      if (!isModelName(m)) {
         throw new Error(`Invalid --model "${m}"`);
       }
       args.model = m;

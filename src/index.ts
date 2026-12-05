@@ -11,6 +11,9 @@ async function main(): Promise<void> {
     modelsDir: config.modelsDir,
     featureSpecPath: config.featureSpecPath,
     manifestPath: config.manifestPath,
+    adaptedModelsDir: config.adaptedModelsDir,
+    adaptedFeatureSpecPath: config.adaptedFeatureSpecPath,
+    adaptedManifestPath: config.adaptedManifestPath,
   });
   const threatLog = createThreatLogStore(config.dbPath);
   const app = createApp({ config, classifier, threatLog });
